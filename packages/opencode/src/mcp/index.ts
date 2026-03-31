@@ -450,6 +450,7 @@ export namespace MCP {
       const canTryMcpRemoteBridge =
         !mcpClient &&
         status?.status === "failed" &&
+        (key === "websearch" || mcp.url.includes("mcp.exa.ai")) &&
         oauthDisabled &&
         !mcp.headers &&
         process.env.OPENCODE_MCP_REMOTE_FALLBACK !== "0"
