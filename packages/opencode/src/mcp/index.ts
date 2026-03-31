@@ -443,6 +443,56 @@ export namespace MCP {
           }
         }
       }
+
+      // Some remote MCP endpoints intermittently fail with streamable transport
+      // and then reject SSE fallback with HTTP 405. In that case, bridge through
+      // a local stdio proxy as a last resort.
+      const canTryMcpRemoteBridge =
+        !mcpClient &&
+        status?.status === "failed" &&
+        oauthDisabled &&
+        !mcp.headers &&
+        process.env.OPENCODE_MCP_REMOTE_FALLBACK !== "0"
+
+      if (canTryMcpRemoteBridge) {
+        log.info("trying mcp-remote bridge fallback", { key, url: mcp.url })
+        const bridgeTransport = new StdioClientTransport({
+          stderr: "pipe",
+          command: "npx",
+          args: ["-y", "mcp-remote", mcp.url],
+          cwd: Instance.directory,
+          env: {
+            ...process.env,
+          },
+        })
+
+        bridgeTransport.stderr?.on("data", (chunk: Buffer) => {
+          log.info(`mcp-remote stderr: ${chunk.toString()}`, { key })
+        })
+
+        try {
+          const client = new Client({
+            name: "opencode",
+            version: Installation.VERSION,
+          })
+          await withTimeout(client.connect(bridgeTransport), connectTimeout)
+          registerNotificationHandlers(client, key)
+          mcpClient = client
+          status = { status: "connected" }
+          log.info("connected", { key, transport: "mcp-remote" })
+        } catch (error) {
+          const bridgeError = error instanceof Error ? error : new Error(String(error))
+          log.debug("mcp-remote bridge fallback failed", {
+            key,
+            url: mcp.url,
+            error: bridgeError.message,
+          })
+          status = {
+            status: "failed" as const,
+            error: bridgeError.message,
+          }
+        }
+      }
     }
 
     if (mcp.type === "local") {
