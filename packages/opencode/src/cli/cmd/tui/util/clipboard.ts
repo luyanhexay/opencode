@@ -4,9 +4,9 @@ import { lazy } from "../../../../util/lazy.js"
 import { tmpdir } from "os"
 import path from "path"
 import fs from "fs/promises"
-import { Filesystem } from "../../../../util/filesystem"
-import { Process } from "../../../../util/process"
-import { which } from "../../../../util/which"
+import { Filesystem } from "../../../../util/filesystem.js"
+import { Process } from "../../../../util/process.js"
+import { which } from "../../../../util/which.js"
 
 /**
  * Writes text to clipboard via OSC 52 escape sequence.
