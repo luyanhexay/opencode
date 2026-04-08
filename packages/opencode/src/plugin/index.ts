@@ -16,6 +16,11 @@ import { gitlabAuthPlugin as GitlabAuthPlugin } from "opencode-gitlab-auth"
 export namespace Plugin {
   const log = Log.create({ service: "plugin" })
 
+  type ObjectPlugin = {
+    id?: string
+    server?: (input: PluginInput) => Promise<Hooks>
+  }
+
   // Built-in plugins that are directly imported (not installed from npm)
   const INTERNAL_PLUGINS: PluginInstance[] = [CodexAuthPlugin, CopilotAuthPlugin, GitlabAuthPlugin]
 
@@ -81,10 +86,28 @@ export namespace Plugin {
       await import(plugin)
         .then(async (mod) => {
           const seen = new Set<PluginInstance>()
-          for (const [_name, fn] of Object.entries<PluginInstance>(mod)) {
-            if (seen.has(fn)) continue
-            seen.add(fn)
-            hooks.push(await fn(input))
+          const seenObjectPlugins = new Set<ObjectPlugin>()
+          for (const [name, value] of Object.entries(mod)) {
+            if (typeof value === "function") {
+              const fn = value as PluginInstance
+              if (seen.has(fn)) continue
+              seen.add(fn)
+              hooks.push(await fn(input))
+              continue
+            }
+
+            const objectPlugin = value as ObjectPlugin
+            if (objectPlugin && typeof objectPlugin === "object" && typeof objectPlugin.server === "function") {
+              if (seenObjectPlugins.has(objectPlugin)) continue
+              seenObjectPlugins.add(objectPlugin)
+              hooks.push(await objectPlugin.server(input))
+              continue
+            }
+
+            log.debug("skipping non-function plugin export", {
+              path: plugin,
+              export: name,
+            })
           }
         })
         .catch((err) => {
