@@ -99,6 +99,16 @@ export namespace Project {
     log.info("fromDirectory", { directory })
 
     const data = await iife(async () => {
+      if (Flag.OPENCODE_FORCE_GLOBAL_PROJECT) {
+        log.info("forcing global project", { directory })
+        return {
+          id: ProjectID.global,
+          worktree: "/",
+          sandbox: "/",
+          vcs: Info.shape.vcs.parse(Flag.OPENCODE_FAKE_VCS),
+        }
+      }
+
       const matches = Filesystem.up({ targets: [".git"], start: directory })
       const dotgit = await matches.next().then((x) => x.value)
       await matches.return()
